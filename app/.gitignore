@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env*
+!.env.example
+artifacts/*
+!artifacts/desktop.png
+!artifacts/mobile.png
+!artifacts/deepseek-live-desktop.png
+!artifacts/deepseek-smoke-20261119.json
+!artifacts/asr-smoke-20261123.json
+!artifacts/asr-ui-contract-20261123.png
+!artifacts/asr-ui-contract-mobile-20261123.png
+*.log

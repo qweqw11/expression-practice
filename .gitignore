@@ -1,0 +1,20 @@
+# 本机求职口述材料，不作为应用源码上传。
+/自我介绍.md
+/淘宝项目介绍.md
+/抖音项目介绍.md
+
+# 依赖、构建产物和缓存可通过 package-lock.json 重建。
+**/node_modules/
+**/dist/
+**/.cache/
+**/coverage/
+
+# 运行凭据和个人录音只留本机。
+**/.env*
+!**/.env.example
+**/*.log
+**/*.pem
+**/*.key
+**/recordings/
+.DS_Store
+Thumbs.db

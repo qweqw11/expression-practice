@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-23",
+  "scope": "本地协议与页面验证，未调用真实云端ASR",
+  "fixture": { "audio": "浏览器AudioContext合成音，非真人语音", "recognition": "contract-test-simulated" },
+  "nodeTests": { "passed": 14, "failed": 0 },
+  "build": "passed",
+  "browser": {
+    "missingKeyKeepsRecordingAndOpensSettings": true,
+    "recordingConvertedToMonoPcm16": true,
+    "convertedSampleRate": 16000,
+    "fixturePcmBytes": 90240,
+    "fixturePcmDurationMs": 2820,
+    "wavPlaybackDurationSeconds": 2.82,
+    "timestampClickTriggeredSeekAndPlayback": true,
+    "clickedWordBeginMs": 400,
+    "observedSeekTimeSeconds": 0.4,
+    "originalTranscript": "嗯，我，我负责调研。",
+    "submittedCorrection": "我负责用户调研。",
+    "originalAndCorrectionKeptSeparately": true,
+    "editedMarkerSaved": true,
+    "confidenceNotInvented": true,
+    "keyNotInStoredRecords": true,
+    "keyEmptyAfterReload": true,
+    "originalTranscriptAvailableAfterReload": true,
+    "audioNotPersisted": true,
+    "timelineDisabledWithoutAudio": true,
+    "mobileViewportWidth": 390,
+    "mobileScrollWidth": 390
+  },
+  "notVerified": ["真实API鉴权及账户额度", "真人录音识别", "口癖保留率", "时间对齐误差", "表达诊断准确率", "训练效果"]
+}
