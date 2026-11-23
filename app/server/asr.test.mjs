@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocketServer } from 'ws';
-import { ASR_MODEL, decodeAudioInput, normalizeSentence, transcribePcm } from './asr.mjs';
+import { ASR_MODEL, ASR_URL, localAsrUrl, decodeAudioInput, normalizeSentence, transcribePcm } from './asr.mjs';
 import { createAppServer } from './index.mjs';
 import { encodePcm16, pcmToWav } from '../src/audio.js';
 
@@ -10,6 +10,17 @@ const sample = { begin_time: 170, end_time: null, sentence_end: true, text: '嗯
     { begin_time: 503, end_time: 711, text: '我', punctuation: '，' },
     { begin_time: 800, end_time: 920, text: '我', punctuation: '' },
     { begin_time: 920, end_time: 1300, text: '负责调研', punctuation: '。' }] };
+
+test('新版业务空间地址仅允许百炼北京官方域名，不接受其他密钥接收地址', () => {
+  assert.equal(localAsrUrl({}), ASR_URL);
+  const workspaceUrl = 'wss://llm-test.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference';
+  assert.equal(localAsrUrl({ DASHSCOPE_ASR_URL: workspaceUrl }), workspaceUrl);
+  for (const address of ['https://llm-test.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference',
+    'wss://evil.example/api-ws/v1/inference', `${workspaceUrl}?key=unsafe`,
+    'wss://llm-test.cn-beijing.maas.aliyuncs.com.evil.example/api-ws/v1/inference']) {
+    assert.throws(() => localAsrUrl({ DASHSCOPE_ASR_URL: address }));
+  }
+});
 
 async function fixture(onMessage) {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });

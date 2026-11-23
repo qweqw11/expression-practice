@@ -10,6 +10,20 @@ export function localAsrKey(env = process.env) {
   return env.DASHSCOPE_API_KEY?.trim() || '';
 }
 
+export function localAsrUrl(env = process.env) {
+  const value = env.DASHSCOPE_ASR_URL?.trim();
+  if (!value) return ASR_URL;
+  let url;
+  try { url = new URL(value); } catch { throw new Error('百炼语音识别地址格式无效。'); }
+  const official = url.hostname === 'dashscope.aliyuncs.com' ||
+    /^[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com$/.test(url.hostname);
+  if (!official || url.protocol !== 'wss:' || url.pathname !== '/api-ws/v1/inference' ||
+      url.port || url.username || url.password || url.search || url.hash) {
+    throw new Error('语音识别地址必须是百炼北京地域的官方 WebSocket 接口。');
+  }
+  return url.href;
+}
+
 export function decodeAudioInput(body) {
   if (body?.sampleRate !== SAMPLE_RATE || typeof body?.audio !== 'string') {
     throw new Error('请提交 16kHz 单声道 PCM16 录音。');
@@ -45,7 +59,7 @@ export function normalizeSentence(sentence) {
 // Only this server-owned endpoint receives credentials. A local URL is injectable
 // by contract tests, never through an HTTP request or the browser settings.
 export async function transcribePcm({ audio, apiKey, signal }, {
-  url = ASR_URL, frameIntervalMs = 100, timeoutMs = audio.length / 32 + 45000,
+  url = localAsrUrl(), frameIntervalMs = 100, timeoutMs = audio.length / 32 + 45000,
 } = {}) {
   if (!apiKey) throw new Error('尚未配置语音识别。请在模型设置中填写北京地域的百炼 API Key。');
   if (signal?.aborted) throw new Error('本次转写已取消，录音仍保留。');

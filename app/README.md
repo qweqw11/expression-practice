@@ -90,6 +90,7 @@ try {
 
 - 页面「模型设置 → 语音识别 → 百炼 API Key」可填写密钥，只在当前页面内存使用；刷新需重新填写。转写时音频会发往阿里云。模型名称与服务地址固定在服务端，不允许浏览器随意更换密钥发送目标。
 - 也可在启动服务前，通过隐藏输入把密钥放进 `DASHSCOPE_API_KEY` 进程环境变量；采用上文 DeepSeek 隐藏输入的同样方法，仅替换环境变量名。密钥不写入文件、训练记录或健康响应。
+- 如果创建密钥的弹窗给出业务空间专属域名，启动服务前将 `DASHSCOPE_ASR_URL` 设为 `wss://<业务空间域名>/api-ws/v1/inference`。目前只接受百炼北京地域官方域名；不设置时保留原公共地址。该地址属于接入配置，不是 OpenAI 聊天接口，也不包含密钥。
 - 文字陪练仍单独使用 DeepSeek 配置。ASR Key 不能替代 DeepSeek Key；当前服务若未配置二者，可先体验预设演示。当前没有可验证的百炼密钥，尚未执行真实云端 ASR 请求，不保证账户免费额度。
 
 ### 已检查与未检查
@@ -103,3 +104,7 @@ try {
 官方协议依据：[客户端事件](https://help.aliyun.com/zh/model-studio/paraformer-client-events)、[服务端事件](https://help.aliyun.com/zh/model-studio/paraformer-server-events)、[WebSocket 接入](https://help.aliyun.com/zh/model-studio/websocket-for-paraformer-real-time-service)。
 
 页面检查截图（接口模拟，非识别效果）：[桌面](artifacts/asr-ui-contract-20261123.png)、[手机宽度](artifacts/asr-ui-contract-mobile-20261123.png)。
+
+### 业务空间密钥连接检查
+
+2026-11-23 根据用户授权，尝试从其提供的创建弹窗截图在本机内存读取密钥，并检查官方业务空间地址及公共地址。握手返回 `401 / InvalidApiKey`，未进入音频识别阶段；无法仅据此区分截图字符读取偏差、密钥状态或账户配置问题，不记录为成功接入，也不据此归因于未充值。未保存或提交密钥。后续需用原弹窗复制的完整密钥重试。
