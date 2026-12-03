@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-01",
+  "changes": [
+    "Live PCM WebSocket ASR during recording.",
+    "Independent streamed background analysis; submission and next question need not wait.",
+    "Single bounded audio-model format retry with classified errors; no authorization-error retries.",
+    "No universal one-second pause rule; no unconfirmed launch premise.",
+    "Coordinate-based PDF rows and repeated-gutter columns."
+  ],
+  "tests": {
+    "fullSuite": 45,
+    "passed": 45,
+    "afterFinalGuard": {
+      "related": 27,
+      "passed": 27
+    },
+    "productionBuild": "passed"
+  },
+  "sameRecordingReplay": {
+    "beforePostRecordingRequestSeconds": 84.8642,
+    "source": "Private replay of the first real-user recording; no audio or transcript saved.",
+    "recordingSeconds": 76.92,
+    "firstPartialAfterStartSeconds": 2.7743682,
+    "stopToFinalSeconds": 0.06461030000000027,
+    "transcribedCharacters": 241,
+    "localAnalysisSeconds": 1.7521287000000012,
+    "fullAnalysisSeconds": 12.995867600000013,
+    "analysisComponents": {
+      "vad": "ok",
+      "metrics": "ok",
+      "audioModel": "ok"
+    }
+  },
+  "browserLive": {
+    "material": "Synthetic Chinese TTS; no physical microphone used for the new live path.",
+    "firstPartialSeconds": 2.658,
+    "stopToFinalSeconds": 0.1141,
+    "stopToLocalAnalysisSeconds": 0.2959,
+    "stopToFullAnalysisSeconds": 7.138,
+    "allComponents": "ok"
+  },
+  "backgroundContract": {
+    "before": {
+      "userSaved": true,
+      "pendingAtSubmit": true,
+      "component": "pending",
+      "footnote": true
+    },
+    "after": "ok",
+    "newQuestion": "校园报名工具调研里，你亲自做的第一件事是什么？",
+    "overflow": false
+  },
+  "pdf": {
+    "pages": 1,
+    "ocrPages": 0,
+    "sectionOrderCorrect": true,
+    "dateCorrect": true,
+    "warnings": [
+      "PDF 的多栏和表格顺序可能变化，请核对经历归属、时间和数字。"
+    ]
+  },
+  "feedbackReplay": {
+    "sameSecondRealAnswer": true,
+    "speechFeedbackIsNull": true,
+    "keptContentGap": "Asked for the source of a claimed proportion instead of declaring it verified.",
+    "noUserRecordWrittenByReplay": true
+  },
+  "a11y": {
+    "mobileWidth": 390,
+    "violations": 0,
+    "incompleteRules": 1
+  },
+  "preservation": {
+    "originalResumeUnchanged": true,
+    "priorTwoAnswersUnchanged": true,
+    "oldAudioTabKeptOpen": true,
+    "unansweredQuestionClarifiedWithoutLaunchPremise": true
+  },
+  "limits": [
+    "Recorded replay is not a latency SLA or a new live-human microphone evaluation.",
+    "Original single audio-model failure could not be reproduced; a subsequent call with the same audio succeeded.",
+    "PDF column heuristics still require user review on complex layouts.",
+    "Existing historical feedback is retained; new rules apply to subsequent turns.",
+    "No raw recording, full personal resume, full answers, keys or provider raw outputs are included in this artifact."
+  ],
+  "externalChanges": "No new model permissions, no Git commit/push and no public deployment."
+}

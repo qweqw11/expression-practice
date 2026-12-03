@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-30",
+  "scope": "示例模式提示、恢复及真实分析切换；使用隔离浏览器和虚构素材",
+  "viewport": { "width": 390, "height": 844 },
+  "verified": {
+    "demoModeNoticeVisible": true,
+    "horizontalOverflow": false,
+    "demoCustomAnswerHasNoFabricatedFeedback": true,
+    "demoReplyDoesNotClaimModelUnconfigured": true,
+    "savedDemoRecordUnchangedAfterSwitch": true,
+    "submittedUnanalyzedAnswerRetained": true,
+    "unsubmittedTextDraftRetained": true,
+    "newApiSessionExcludesDemoFeedback": true,
+    "legacyMessageCorrectedOnlyOnDisplay": true,
+    "restoredDemoModeVisible": true,
+    "newPracticeDefaultsToApiWhenConfigured": true,
+    "realDeepSeekClarificationReturned": true,
+    "realDeepSeekFeedbackReturned": true,
+    "feedbackQuoteAppearsInSubmittedAnswer": true
+  },
+  "tests": { "passed": 15, "failed": 0, "productionBuild": "passed" },
+  "a11y": { "violations": 0, "incomplete": 1 },
+  "limits": ["本轮未重复录音和ASR测试", "不代表训练效果验证", "用户现有浏览器及记录未操作"],
+  "externalChanges": "只调用已授权模型；未提交、推送或部署公网"
+}

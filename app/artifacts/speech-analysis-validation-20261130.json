@@ -1,0 +1,80 @@
+{
+  "date": "2026-11-30",
+  "materials": "Synthetic Chinese TTS and fictional resume; no real-user effectiveness claims.",
+  "models": {
+    "asr": "paraformer-realtime-v2",
+    "vad": "silero-vad-v6.2.1",
+    "audio": "qwen3.8-omni-flash",
+    "coach": "deepseek-flash"
+  },
+  "tests": {
+    "fullSuite": 38,
+    "passed": 38,
+    "afterSpeechRangesChange": {
+      "relatedTests": 20,
+      "passed": 20
+    },
+    "productionBuild": "passed"
+  },
+  "realHttp": {
+    "synthetic": true,
+    "elapsedSeconds": 9.36,
+    "analysisStatus": "ready",
+    "componentStatus": {
+      "vad": "ok",
+      "metrics": "ok",
+      "audioModel": "ok"
+    }
+  },
+  "browser": {
+    "flow": "fictional resume upload -> confirm -> real question -> synthetic MediaRecorder -> real ASR + VAD + Omni -> submit evidence to DeepSeek -> follow-up",
+    "allComponentsOk": true,
+    "evidenceSentToCoach": 13,
+    "nextStage": "followup",
+    "nonemptyRealSoundFeedback": false,
+    "micRequests": 1,
+    "tracksAfterStop": [
+      "ended"
+    ],
+    "replayAndStorage": {
+      "seekSeconds": 0.61,
+      "overflow": false,
+      "storageContainsAudioURL": false,
+      "storageHasSpeechAnalysis": true,
+      "keyPatternPresent": false
+    },
+    "mobileWidth": 390,
+    "a11y": {
+      "violations": 0,
+      "incompleteRules": 1,
+      "scope": "wcag2a,wcag2aa"
+    },
+    "nonemptySoundFeedbackUI": "A separate isolated, explicitly labeled contract fixture verifies rendering and disabled replay after reload; this is not a real model judgment."
+  },
+  "limitations": [
+    "No human microphone test, filler recall or word timing accuracy evaluation.",
+    "No evidence of improvement or emotion/intent accuracy.",
+    "Omni observations may be empty; model descriptions remain candidates.",
+    "Browser flow succeeded before speechRanges field was added; related contracts were rerun after that addition."
+  ],
+  "externalChanges": [
+    "Enabled qwen3.8-omni-flash inference with free-tier auto-stop=true.",
+    "Reverted the temporary qwen3-omni-flash inference grant; no calls made to that model."
+  ],
+  "deployment": "Local server only; no Git commit, push or public deployment.",
+  "finalRevisionHttpSmoke": {
+    "synthetic": true,
+    "allComponentsOk": true,
+    "speechRanges": [
+      {
+        "beginMs": 128,
+        "endMs": 3168
+      },
+      {
+        "beginMs": 4000,
+        "endMs": 6816
+      }
+    ],
+    "evidenceCount": 14
+  }
+}

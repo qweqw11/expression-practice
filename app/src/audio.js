@@ -21,6 +21,12 @@ export function pcmToWav(bytes, sampleRate = 16000) {
   return new Blob([header, bytes], { type: 'audio/wav' });
 }
 
+export function pcmRecording(bytes) {
+  let binary = '';
+  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  return { audio: btoa(binary), sampleRate: 16000, durationMs: bytes.length / 32, playbackBlob: pcmToWav(bytes) };
+}
+
 export async function recordingToPcm(blob) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -34,11 +40,7 @@ export async function recordingToPcm(blob) {
     source.buffer = decoded; source.connect(offline.destination); source.start();
     const rendered = await offline.startRendering();
     const bytes = encodePcm16(rendered.getChannelData(0));
-    let binary = '';
-    for (let start = 0; start < bytes.length; start += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
-    }
-    return { audio: btoa(binary), sampleRate: 16000, durationMs: bytes.length / 32, playbackBlob: pcmToWav(bytes) };
+    return pcmRecording(bytes);
   } catch (error) {
     if (error.message.includes('录音')) throw error;
     throw new Error('无法读取这段录音，请回听确认或重新录制。');

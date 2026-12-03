@@ -128,7 +128,7 @@ test('超时与取消会关闭识别，不返回半截文字', async () => {
 
 test('HTTP接口检查配置和来源；密钥不出现在健康响应或转写结果中', async () => {
   let received;
-  const server = createAppServer({ configuredProvider: null, asrKey: 'server-only-test-key', recognize: async (input) => {
+  const server = createAppServer({ configuredProvider: null, asrKey: 'server-only-test-key', inspect: async () => { throw new Error('test unavailable'); }, recognize: async (input) => {
     received = input;
     return { rawText: sample.text, model: ASR_MODEL, words: [], segments: [], confidence: null };
   } });

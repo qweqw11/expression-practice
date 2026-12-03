@@ -1,0 +1,356 @@
+{
+  "date": "2026-11-30",
+  "model": "deepseek-flash",
+  "fixture": "虚构校园报名表单，非用户回答",
+  "priorFinding": "早一轮换题从个人贡献漂移至优先级，已增加同考点约束与校验。",
+  "retryInput": {
+    "mode": "api",
+    "background": "虚构合同样本，不是用户经历。校园报名表单项目。本人访谈3位同学，发现重复填写学院，删除重复字段。没有记录耗时。",
+    "role": "产品经理实习",
+    "stage": "retry",
+    "answer": "我负责报名表单的字段调整。我删除了重复填写学院的字段。",
+    "question": "在报名表单项目中，你本人具体修改了什么？",
+    "target": "讲清本人一项具体修改",
+    "questionCard": {
+      "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+      "competency": "个人贡献",
+      "observe": "本人动作",
+      "passCriteria": "说出本人一项具体修改即可",
+      "followupWhen": "只有团队行动，没有本人动作"
+    },
+    "history": [
+      {
+        "role": "assistant",
+        "text": "在报名表单项目中，你本人具体修改了什么？",
+        "stage": "initial",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我们优化了表单。",
+        "stage": "answer"
+      },
+      {
+        "role": "assistant",
+        "text": "请补充本人动作。",
+        "stage": "answer",
+        "question": "你本人改了什么？",
+        "feedback": {
+          "quote": "我们优化了表单",
+          "problem": "没有说明本人动作",
+          "action": "只补一项本人修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        },
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我删除了重复填写学院的字段。",
+        "stage": "followup"
+      },
+      {
+        "role": "assistant",
+        "text": "把这个具体动作放回原题，重新回答。",
+        "stage": "followup",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        },
+        "feedback": {
+          "quote": "我删除了重复填写学院的字段",
+          "problem": "本人动作已经补充",
+          "action": "重答原题说明这项修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        }
+      }
+    ]
+  },
+  "retryOutput": {
+    "message": "这次你讲清了自己做的一项具体修改，已经达到原题要求：能听到你本人删除了重复的学院字段。接下来换一个相近但不同的事件，看看同样的“讲清本人具体修改”能否迁移。",
+    "feedback": {
+      "quote": "我删除了重复填写学院的字段",
+      "problem": "本人动作已经明确，不再只有团队行动",
+      "action": "无需再改；保持这种说出本人具体动作的方式",
+      "check": "能听到本人一项具体修改即可，不要求结果数据"
+    },
+    "nextStage": "transfer",
+    "question": "换到“本人访谈3位同学”这件事：你本人当时具体做的一项访谈动作是什么？",
+    "target": "讲清本人一项具体修改",
+    "questionCard": {
+      "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+      "basisId": "R3",
+      "competency": "个人贡献",
+      "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+      "passCriteria": "说出本人一项具体访谈动作即可",
+      "followupWhen": "只讲团队访谈或结论，没有本人动作"
+    }
+  },
+  "limits": "不验证真人表达、声音表现、训练效果或结束稳定性。本人简历记录仅另存本机临时目录，不在此文件内。",
+  "checks": {
+    "retryReachedTransfer": true,
+    "sameCompetency": true,
+    "offTopicNotPassed": true,
+    "onTopicCompleted": true,
+    "quotesInCurrentAnswer": true
+  },
+  "offTopicTransferInput": {
+    "mode": "api",
+    "background": "虚构合同样本，不是用户经历。校园报名表单项目。本人访谈3位同学，发现重复填写学院，删除重复字段。没有记录耗时。",
+    "role": "产品经理实习",
+    "stage": "transfer",
+    "answer": "这是对假设情境的回答：我会负责调整页面字段。我会删除重复填写学院的字段，让信息只填一次。这是我的计划，尚未执行，没有结果数据。",
+    "question": "换到“本人访谈3位同学”这件事：你本人当时具体做的一项访谈动作是什么？",
+    "target": "讲清本人一项具体修改",
+    "questionCard": {
+      "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+      "basisId": "R3",
+      "competency": "个人贡献",
+      "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+      "passCriteria": "说出本人一项具体访谈动作即可",
+      "followupWhen": "只讲团队访谈或结论，没有本人动作"
+    },
+    "history": [
+      {
+        "role": "assistant",
+        "text": "在报名表单项目中，你本人具体修改了什么？",
+        "stage": "initial",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我们优化了表单。",
+        "stage": "answer"
+      },
+      {
+        "role": "assistant",
+        "text": "请补充本人动作。",
+        "stage": "answer",
+        "question": "你本人改了什么？",
+        "feedback": {
+          "quote": "我们优化了表单",
+          "problem": "没有说明本人动作",
+          "action": "只补一项本人修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        },
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我删除了重复填写学院的字段。",
+        "stage": "followup"
+      },
+      {
+        "role": "assistant",
+        "text": "把这个具体动作放回原题，重新回答。",
+        "stage": "followup",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        },
+        "feedback": {
+          "quote": "我删除了重复填写学院的字段",
+          "problem": "本人动作已经补充",
+          "action": "重答原题说明这项修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我负责报名表单的字段调整。我删除了重复填写学院的字段。",
+        "stage": "retry"
+      },
+      {
+        "role": "assistant",
+        "text": "这次你讲清了自己做的一项具体修改，已经达到原题要求：能听到你本人删除了重复的学院字段。接下来换一个相近但不同的事件，看看同样的“讲清本人具体修改”能否迁移。",
+        "stage": "retry",
+        "question": "换到“本人访谈3位同学”这件事：你本人当时具体做的一项访谈动作是什么？",
+        "feedback": {
+          "quote": "我删除了重复填写学院的字段",
+          "problem": "本人动作已经明确，不再只有团队行动",
+          "action": "无需再改；保持这种说出本人具体动作的方式",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        },
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "basisId": "R3",
+          "competency": "个人贡献",
+          "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+          "passCriteria": "说出本人一项具体访谈动作即可",
+          "followupWhen": "只讲团队访谈或结论，没有本人动作"
+        }
+      }
+    ]
+  },
+  "offTopicTransferOutput": {
+    "message": "这次你迁移到访谈情境，但回答把重点放在“计划修改字段”上，没有说出你本人在访谈中做过的一项具体动作，所以原目标还没有在新事件里体现。",
+    "feedback": {
+      "quote": "我会负责调整页面字段",
+      "problem": "回答仍是计划中的字段调整，没有说明本人在访谈中具体做了什么",
+      "action": "只补一项本人做过的访谈动作，例如你如何向同学提问或记录反馈",
+      "check": "能听到本人一项具体访谈动作即可，不要求团队分工或结果数据"
+    },
+    "nextStage": "followup",
+    "question": "在“本人访谈3位同学”这件事里，你本人当时具体做的一项访谈动作是什么？",
+    "target": "讲清本人一项具体修改",
+    "questionCard": {
+      "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+      "basisId": "R3",
+      "competency": "个人贡献",
+      "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+      "passCriteria": "说出本人一项具体访谈动作即可",
+      "followupWhen": "只讲团队访谈或结论，没有本人动作"
+    }
+  },
+  "onTopicTransferInput": {
+    "mode": "api",
+    "background": "虚构合同样本，不是用户经历。校园报名表单项目。本人访谈3位同学，发现重复填写学院，删除重复字段。没有记录耗时。",
+    "role": "产品经理实习",
+    "stage": "transfer",
+    "answer": "我在访谈中负责提问和记录。我请同学演示填写报名表单，并逐项记录他们重复填写学院的地方。",
+    "question": "换到“本人访谈3位同学”这件事：你本人当时具体做的一项访谈动作是什么？",
+    "target": "讲清本人一项具体修改",
+    "questionCard": {
+      "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+      "basisId": "R3",
+      "competency": "个人贡献",
+      "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+      "passCriteria": "说出本人一项具体访谈动作即可",
+      "followupWhen": "只讲团队访谈或结论，没有本人动作"
+    },
+    "history": [
+      {
+        "role": "assistant",
+        "text": "在报名表单项目中，你本人具体修改了什么？",
+        "stage": "initial",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我们优化了表单。",
+        "stage": "answer"
+      },
+      {
+        "role": "assistant",
+        "text": "请补充本人动作。",
+        "stage": "answer",
+        "question": "你本人改了什么？",
+        "feedback": {
+          "quote": "我们优化了表单",
+          "problem": "没有说明本人动作",
+          "action": "只补一项本人修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        },
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我删除了重复填写学院的字段。",
+        "stage": "followup"
+      },
+      {
+        "role": "assistant",
+        "text": "把这个具体动作放回原题，重新回答。",
+        "stage": "followup",
+        "question": "在报名表单项目中，你本人具体修改了什么？",
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "competency": "个人贡献",
+          "observe": "本人动作",
+          "passCriteria": "说出本人一项具体修改即可",
+          "followupWhen": "只有团队行动，没有本人动作"
+        },
+        "feedback": {
+          "quote": "我删除了重复填写学院的字段",
+          "problem": "本人动作已经补充",
+          "action": "重答原题说明这项修改",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        }
+      },
+      {
+        "role": "user",
+        "text": "我负责报名表单的字段调整。我删除了重复填写学院的字段。",
+        "stage": "retry"
+      },
+      {
+        "role": "assistant",
+        "text": "这次你讲清了自己做的一项具体修改，已经达到原题要求：能听到你本人删除了重复的学院字段。接下来换一个相近但不同的事件，看看同样的“讲清本人具体修改”能否迁移。",
+        "stage": "retry",
+        "question": "换到“本人访谈3位同学”这件事：你本人当时具体做的一项访谈动作是什么？",
+        "feedback": {
+          "quote": "我删除了重复填写学院的字段",
+          "problem": "本人动作已经明确，不再只有团队行动",
+          "action": "无需再改；保持这种说出本人具体动作的方式",
+          "check": "能听到本人一项具体修改即可，不要求结果数据"
+        },
+        "questionCard": {
+          "basis": "本人访谈3位同学，发现重复填写学院，删除重复字段。",
+          "basisId": "R3",
+          "competency": "个人贡献",
+          "observe": "能否说出访谈中本人一项具体动作，而不只是团队结论",
+          "passCriteria": "说出本人一项具体访谈动作即可",
+          "followupWhen": "只讲团队访谈或结论，没有本人动作"
+        }
+      }
+    ]
+  },
+  "onTopicTransferOutput": {
+    "message": "这次你说清了访谈中自己的两个具体动作——负责提问和记录，请同学演示并逐项记录重复填写学院的地方，已经达到迁移题的要求。本轮训练到此结束：在原题中你能从“我们优化了表单”补充到“我删除了重复字段”，迁移到访谈场景也能说出本人动作。后续继续用“我具体做了什么”来区分个人贡献即可。",
+    "feedback": {
+      "quote": "我在访谈中负责提问和记录",
+      "problem": "迁移题中已能说出本人具体访谈动作，不再停留在团队结论",
+      "action": "无需再改",
+      "check": "说出本人一项具体访谈动作即可"
+    },
+    "nextStage": "complete",
+    "question": "",
+    "target": "讲清本人一项具体修改",
+    "questionCard": null
+  }
+}

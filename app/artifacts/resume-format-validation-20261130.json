@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-30",
+  "scope": "首版 PDF、DOC、DOCX、JPG、JPEG、PNG 接入和提取验证",
+  "materials": ["生成的虚构中文简历", "word-extractor 固定提交的独立 Word 示例；来源与许可见 server/fixtures/word-extractor/source.json"],
+  "tests": { "passed": 25, "failed": 0, "productionBuild": "passed" },
+  "parserChecks": {
+    "docChineseProjectsDatesAndDigits": true,
+    "docTextboxesIncludedSeparately": true,
+    "independentUpstreamDocSamples": true,
+    "docxTableProjectsDatesAndDigits": true,
+    "singleColumnPdfSample": true,
+    "doubleColumnPdfSample": true,
+    "scannedPdfOcr": true,
+    "jpgJpegPngActualOcr": true,
+    "encryptedDocRejected": true,
+    "corruptBlankAndRenamedDocRejected": true,
+    "cancelTimeoutAndExistingLimits": true
+  },
+  "browserChecks": {
+    "viewport": { "width": 390, "height": 844 },
+    "docUploadAcceptFilter": true,
+    "docChinesePreviewCompleteForFixture": true,
+    "confirmationRequiredBeforeApply": true,
+    "noModelCallBeforeConfirmation": true,
+    "confirmedDocSentToDeepSeek": true,
+    "actualQuestion": "请用1分钟左右介绍项目甲：你当时面对什么问题、你做了什么、结果怎样？",
+    "encryptedDocErrorPreservesBackground": true,
+    "doubleColumnPdfPreviewWithWarning": true,
+    "horizontalOverflow": false,
+    "accessibility": { "violations": 0, "incomplete": 1 }
+  },
+  "observedOcrErrors": [
+    { "original": "调整4个筛选条件", "recognized": "调整4个第选条件", "handling": "保留识别结果供核对，不自动改写" },
+    { "original": "2026.03—2026.05", "recognized": "2026.03一2026.05", "handling": "提醒核对日期与数字" }
+  ],
+  "limits": [
+    "样本通过不代表任意多栏或表格都能准确恢复顺序",
+    "图片测试检验可用文字及数字线索，不代表逐字准确率通过",
+    "DOC 仅支持可解析的 Word 97 及以后 OLE 二进制；不执行宏；不识别其内嵌图片文字",
+    "生成 DOC 是最小 Unicode 容器测试，不代表 Word 或 WPS 排版往返验证",
+    "没有处理用户真实简历，没有重复录音和 ASR 实测"
+  ],
+  "externalChanges": "只使用原已授权 DeepSeek 做出题验证；未增加付费服务、Git 提交、推送或公网部署"
+}

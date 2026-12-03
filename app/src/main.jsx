@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDownToLine, ArrowRight, AudioLines, Check, ChevronRight, CircleHelp, FileText, History, Lightbulb, LoaderCircle, MessageCircle, Mic, Plus, RotateCcw, Send, Settings2, Square, Target, X } from 'lucide-react';
+import { PracticeView } from './components/practice-view';
 import { DEMO_ANSWERS, DEMO_BACKGROUND } from '../shared-demo.js';
+import { trainingHistory } from '../shared-context.js';
 import { recordingToPcm } from './audio.js';
-import './style.css';
+import { SpeechAnalysis } from './components/speech-analysis';
+import { createLiveRecognition } from './live-asr.js';
+import './app.css';
 
 const STORAGE = 'expression-practice.records.v1';
-const stages = { answer: '初次回答', followup: '补充细节', retry: '重新回答', transfer: '换题练习', complete: '本轮结束' };
-const steps = ['提供背景', '回答与追问', '重答与换题'];
 function loadRecords() {
   try { const data = JSON.parse(localStorage.getItem(STORAGE) || '[]'); return Array.isArray(data) ? data.filter((r) => r?.id && Array.isArray(r.messages)) : []; }
   catch { return []; }
@@ -46,6 +47,7 @@ function SpeechPlayback({ audioUrl, speech, edited = false, label = '本次回�
       {!speech.words.length && <p className="transcript-hint">这次识别未返回字词时间，未补造时间戳。</p>}
       <p className="transcript-hint">时间戳未经人工校准；识别置信度：接口未提供。模型：{speech.model}</p>
     </details>}
+    {speech && <SpeechAnalysis analysis={speech.analysis} error={speech.analysisError} jump={jump} playable={Boolean(audioUrl)} />}
     {playError && <p role="status" className="transcript-hint">{playError}</p>}
   </div>;
 }
@@ -53,14 +55,25 @@ function SpeechPlayback({ audioUrl, speech, edited = false, label = '本次回�
 function App() {
   const [page, setPage] = useState('practice');
   const [background, setBackground] = useState('');
+  const [resumeReading, setResumeReading] = useState(false);
+  const [resumeReviewPending, setResumeReviewPending] = useState(false);
   const [role, setRole] = useState('产品经理实习');
   const [mode, setMode] = useState('demo');
   const [provider, setProvider] = useState({ baseUrl: '', model: '', apiKey: '' });
   const [serverConfigured, setServerConfigured] = useState(false);
   const [asrServerConfigured, setAsrServerConfigured] = useState(false);
+  const [audioModelConfigured, setAudioModelConfigured] = useState(false);
   const [asrApiKey, setAsrApiKey] = useState('');
   const [transcribing, setTranscribing] = useState(false);
-  const [speech, setSpeech] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [recordingNotice, setRecordingNotice] = useState('');
+  const [liveRecording, setLiveRecording] = useState(false);
+  const [speech, setSpeechState] = useState(null);
+  const speechRef = useRef(null);
+  function setSpeech(value) {
+    const next = typeof value === 'function' ? value(speechRef.current) : value;
+    speechRef.current = next; setSpeechState(next);
+  }
   const [settings, setSettings] = useState(false);
   const [session, setSession] = useState(null);
   const [records, setRecords] = useState(loadRecords);
@@ -79,13 +92,19 @@ function App() {
   const secondsRef = useRef(0);
   const activeRequest = useRef(false);
   const audioBlob = useRef(null);
-  const busy = pending || transcribing || recordingStarting;
+  const audioRequest = useRef(null);
+  const analysisRequest = useRef(null);
+  const recordingTask = useRef(null);
+  const sessionRef = useRef(null);
+  sessionRef.current = session;
+  const busy = pending || transcribing || recordingStarting || resumeReading;
 
   useEffect(() => {
     let active = true;
     fetch('/api/health').then((res) => res.json()).then((health) => {
       if (!active) return;
       setAsrServerConfigured(Boolean(health.asrConfigured));
+      setAudioModelConfigured(Boolean(health.audioModelConfigured));
       if (!health.modelConfigured || !health.provider) return;
       setServerConfigured(true);
       setProvider((current) => ({ ...health.provider, ...current,
@@ -105,16 +124,72 @@ function App() {
     const timer = setInterval(() => { secondsRef.current += 1; setSeconds(secondsRef.current); if (secondsRef.current >= 179 && recorder.current?.state === 'recording') recorder.current.stop(); }, 1000);
     return () => clearInterval(timer);
   }, [recording]);
-  useEffect(() => () => { stream.current?.getTracks().forEach((track) => track.stop()); urls.current.forEach(URL.revokeObjectURL); }, []);
+  useEffect(() => () => { audioRequest.current?.abort(); analysisRequest.current?.controller.abort(); recordingTask.current?.live?.cancel(); stream.current?.getTracks().forEach((track) => track.stop()); urls.current.forEach(URL.revokeObjectURL); }, []);
 
   function save(next) {
+    sessionRef.current = next;
     setSession(next);
     setRecords((all) => [serializable(next), ...all.filter((item) => item.id !== next.id)].slice(0, 30));
   }
   function newSession() {
     if (activeRequest.current || recording) return;
+    setMode(serverConfigured || provider.apiKey.trim() ? 'api' : 'demo');
     setSession(null); setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setError(''); setPage('practice');
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  function startFromReview({ question, target, passCriteria, basis, competency, background: reviewBackground, role: reviewRole }) {
+    if (activeRequest.current || recording) return;
+    const nextRole = (reviewRole || role || '面试表达练习').slice(0, 200);
+    const baseText = (reviewBackground || background || '').trim();
+    const safeBasis = (basis || question).trim().slice(0, 1000);
+    let nextBackground = baseText.includes(safeBasis) ? baseText : [baseText, `原面试复盘依据：${safeBasis}`].filter(Boolean).join('\n\n');
+    if (nextBackground.length > 20000) {
+      const prefix = `原面试复盘依据：${safeBasis}\n\n`;
+      nextBackground = prefix + baseText.slice(0, Math.max(0, 20000 - prefix.length));
+    }
+    const competencies = ['个人贡献', '问题定位', '优先级', '方案决策', '结果验证', '协作推进', 'AI产品判断', '复盘反思'];
+    const questionCard = {
+      basis: safeBasis,
+      competency: competencies.includes(competency) ? competency : '方案决策',
+      observe: target.slice(0, 600),
+      passCriteria: passCriteria.slice(0, 600),
+      followupWhen: '同一缺口最多两轮，补齐即止，不临时增加要求',
+    };
+    setMode('api'); setBackground(nextBackground); setRole(nextRole);
+    save({
+      id: crypto.randomUUID(), createdAt: new Date().toISOString(),
+      background: nextBackground, role: nextRole, mode: 'api', stage: 'transfer',
+      question, target, questionCard,
+      messages: [{ role: 'assistant', text: `围绕复盘发现的主要问题开始同考点新题练习：${question}`, feedback: null, stage: 'initial', question, questionCard }],
+    });
+    setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setError(''); setPage('practice');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  function useRealPractice() {
+    if (activeRequest.current || recording) return;
+    setMode('api'); setError('');
+    if (!serverConfigured && !provider.apiKey.trim()) { setSettings(true); return; }
+    if (!session) return;
+    if (session.stage === 'complete') {
+      setBackground(session.background); setRole(session.role); setSession(null);
+      setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null;
+      return;
+    }
+    // Fork the question, keeping the demo record intact and excluding its fixed feedback.
+    const lastUser = session.messages.at(-2);
+    const lastReply = session.messages.at(-1);
+    const reusableAnswer = lastUser?.role === 'user' && lastUser.stage === session.stage
+      && lastReply?.role === 'assistant' && !lastReply.feedback ? lastUser : null;
+    if (!answer.trim() && !audioUrl && reusableAnswer) {
+      setAnswer(reusableAnswer.text); setSpeech(reusableAnswer.speech || null);
+      setAudioUrl(reusableAnswer.audioUrl || ''); setSeconds(reusableAnswer.audioSeconds || 0);
+      audioBlob.current = null;
+    }
+    save({ id: crypto.randomUUID(), createdAt: new Date().toISOString(),
+      background: session.background, role: session.role, mode: 'api', stage: 'answer',
+      question: session.question, target: '',
+      messages: [{ role: 'assistant', text: session.question, feedback: null, stage: 'initial' }],
+    });
   }
   async function request(input) {
     const response = await fetch('/api/turn', {
@@ -127,13 +202,13 @@ function App() {
     return result;
   }
   async function start() {
-    if (activeRequest.current || !background.trim()) return;
+    if (activeRequest.current || resumeReading || resumeReviewPending || !background.trim()) return;
     activeRequest.current = true; setPending(true); setError('');
     try {
       const result = await request({ mode, background, role, stage: 'initial' });
       save({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), background, role, mode,
-        stage: result.nextStage, question: result.question, target: result.target,
-        messages: [{ role: 'assistant', text: result.message, feedback: result.feedback, stage: 'initial' }],
+        stage: result.nextStage, question: result.question, target: result.target, questionCard: result.questionCard,
+        messages: [{ role: 'assistant', text: result.message, feedback: result.feedback, stage: 'initial', question: result.question, questionCard: result.questionCard }],
       });
       setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null;
     } catch (err) { setError(err.name === 'TimeoutError' ? '请求超时，请重试。背景仍保留。' : err.message); }
@@ -143,129 +218,171 @@ function App() {
     if (!session || !answer.trim() || activeRequest.current || recording) return;
     activeRequest.current = true; setPending(true); setError('');
     const text = answer.trim();
+    const submittedSpeech = speechRef.current;
+    const pendingSound = analyzing && submittedSpeech?.recordingId === recordingTask.current?.id;
     try {
       const result = await request({ mode: session.mode, background: session.background, role: session.role,
-        stage: session.stage, answer: text, history: session.messages.map(({ role: itemRole, text: itemText }) => ({ role: itemRole, text: itemText })),
-        question: session.question, target: session.target,
-        ...(speech ? { speech: { rawText: speech.rawText, textEdited: text !== speech.rawText,
-          model: speech.model, durationMs: speech.durationMs, words: speech.words } } : {}),
+        stage: session.stage, answer: text, history: trainingHistory(session.messages),
+        question: session.question, target: session.target, questionCard: session.questionCard || null,
+        ...(submittedSpeech ? { speech: { rawText: submittedSpeech.rawText, textEdited: text !== submittedSpeech.rawText,
+          model: submittedSpeech.model, durationMs: submittedSpeech.durationMs, words: submittedSpeech.words,
+          ...(submittedSpeech.analysis ? { analysis: submittedSpeech.analysis } : {}),
+          ...(pendingSound ? { analysisError: '声音分析尚未完成，只能使用提交时已有依据。' } : submittedSpeech.analysisError ? { analysisError: submittedSpeech.analysisError } : {}) } } : {}),
       });
-      save({ ...session, stage: result.nextStage, question: result.question, target: result.target,
+      const latestSpeech = speechRef.current?.recordingId === submittedSpeech?.recordingId ? speechRef.current : submittedSpeech;
+      save({ ...session, stage: result.nextStage, question: result.question, target: result.target, questionCard: result.questionCard,
         messages: [...session.messages, { role: 'user', text, audioUrl, stage: session.stage, audioSeconds: audioUrl ? seconds : 0,
-          ...(speech ? { speech: { ...speech, textEdited: text !== speech.rawText } } : {}) }, { role: 'assistant', text: result.message, feedback: result.feedback, stage: session.stage }],
+          ...(latestSpeech ? { speech: { ...latestSpeech, textEdited: text !== latestSpeech.rawText } } : {}) }, { role: 'assistant', text: result.message, feedback: result.feedback, speechFeedback: result.speechFeedback, analysisPendingAtSubmit: pendingSound, stage: session.stage, question: result.question, questionCard: result.questionCard }],
       });
       setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setSeconds(0);
     } catch (err) { setError(err.name === 'TimeoutError' ? '请求超时，回答仍保留。可以重试。' : err.message); }
     finally { activeRequest.current = false; setPending(false); }
   }
-  async function transcribe(blob = audioBlob.current) {
+  function patchSound(task, analysis, analysisError) {
+    function patch(speech) {
+      if (!speech || speech.recordingId !== task.id) return speech;
+      const next = { ...speech, ...(analysis ? { analysis } : {}) };
+      if (analysisError) {
+        next.analysisError = analysisError;
+        if (next.analysis) next.analysis = { ...next.analysis, status: 'partial', components: Object.fromEntries(
+          Object.entries(next.analysis.components).map(([key, c]) => [key, c.status === 'pending' ? { ...c, status: 'failed', message: analysisError } : c])) };
+      } else delete next.analysisError;
+      return next;
+    }
+    if (speechRef.current?.recordingId === task.id) setSpeech(patch(speechRef.current));
+    const patchRecord = (record) => !record || record.id !== task.owner ? record : {
+      ...record, messages: record.messages.map((message) => message.speech?.recordingId === task.id ? { ...message, speech: patch(message.speech) } : message),
+    };
+    setSession((current) => { const next = patchRecord(current); sessionRef.current = next; return next; });
+    setRecords((current) => current.map(patchRecord));
+  }
+  async function analyzeSound(pcm, transcript, task) {
+    analysisRequest.current?.controller.abort();
+    const controller = new AbortController();
+    analysisRequest.current = { id: task.id, controller }; setAnalyzing(true);
+    try {
+      const response = await fetch('/api/speech-analysis', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: pcm.audio, sampleRate: pcm.sampleRate,
+          transcript: { rawText: transcript.rawText, words: transcript.words },
+          ...(asrApiKey.trim() ? { apiKey: asrApiKey.trim() } : {}) }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(105000)]),
+      });
+      if (!response.ok) { const error = await response.json(); throw new Error(error.error || '声音分析失败，转写仍可使用。'); }
+      const reader = response.body.getReader(), decoder = new TextDecoder();
+      let buffer = '', complete = false;
+      for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        if (buffer.length > 1024 * 1024) throw new Error('声音分析返回过长，转写仍可使用。');
+        const lines = buffer.split('\n'); buffer = lines.pop();
+        for (const line of lines.filter(Boolean)) {
+          const event = JSON.parse(line);
+          if (event.analysis) patchSound(task, event.analysis);
+          if (event.type === 'complete') complete = true;
+          if (event.type === 'error') throw new Error(event.error);
+        }
+        if (done) break;
+      }
+      if (!complete) throw new Error('声音分析连接中断，转写和已完成的统计仍可使用。');
+    } catch (error) {
+      patchSound(task, null, controller.signal.aborted ? '本段声音分析已取消，转写和已完成依据仍保留。' : error.name === 'TimeoutError' ? '声音分析超时，转写和已完成依据仍保留。' : error.message);
+    } finally {
+      if (analysisRequest.current?.id === task.id) { analysisRequest.current = null; setAnalyzing(false); }
+    }
+  }
+  function acceptTranscript(result, pcm, task) {
+    const playbackUrl = URL.createObjectURL(pcm.playbackBlob);
+    urls.current.push(playbackUrl); setAudioUrl(playbackUrl);
+    setSpeech({ ...result, recordingId: task.id }); setAnswer(result.rawText);
+    setSeconds(Math.round(pcm.durationMs / 1000)); task.pcm = pcm;
+    void analyzeSound(pcm, result, task);
+  }
+  async function transcribe(blob = audioBlob.current, existingTask = recordingTask.current) {
     if (!blob || activeRequest.current) return;
     if (!asrApiKey.trim() && !asrServerConfigured) {
-      setError('请先在模型设置中填写百炼 API Key。录音仍保留，也可以先手动填写回答。');
-      setSettings(true); return;
+      setError('请先在模型设置中填写百炼 API Key。录音仍保留，也可以先手动填写回答。'); setSettings(true); return;
     }
     activeRequest.current = true; setTranscribing(true); setError('');
+    const cancellation = new AbortController(); audioRequest.current = cancellation;
+    const task = { id: crypto.randomUUID(), owner: sessionRef.current?.id, pcm: existingTask?.pcm || null };
+    recordingTask.current = task;
     try {
-      const pcm = await recordingToPcm(blob);
-      const playbackUrl = URL.createObjectURL(pcm.playbackBlob);
-      urls.current.push(playbackUrl); setAudioUrl(playbackUrl);
+      const pcm = task.pcm || await recordingToPcm(blob);
+      task.pcm = pcm;
       const response = await fetch('/api/asr', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: pcm.audio, sampleRate: pcm.sampleRate, ...(asrApiKey.trim() ? { apiKey: asrApiKey.trim() } : {}) }),
-        signal: AbortSignal.timeout(pcm.durationMs + 60000),
+        body: JSON.stringify({ audio: pcm.audio, sampleRate: pcm.sampleRate, transcriptOnly: true, ...(asrApiKey.trim() ? { apiKey: asrApiKey.trim() } : {}) }),
+        signal: AbortSignal.any([cancellation.signal, AbortSignal.timeout(pcm.durationMs + 60000)]),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '转写失败，录音仍保留，可以重试。');
-      setSpeech(result); setAnswer(result.rawText); setSeconds(Math.round(pcm.durationMs / 1000));
-    } catch (err) {
-      setError(err.name === 'TimeoutError' ? '转写超时，录音仍保留，可以重试。' : err.message);
-    } finally { activeRequest.current = false; setTranscribing(false); }
+      acceptTranscript(result, pcm, task);
+    } catch (error) {
+      setError(error.name === 'AbortError' ? '本次转写已取消，录音仍保留。' : error.name === 'TimeoutError' ? '转写超时，录音仍保留。' : error.message);
+    } finally { audioRequest.current = null; activeRequest.current = false; setTranscribing(false); }
   }
   async function toggleRecord() {
     if (recording) { recorder.current?.stop(); return; }
     if (activeRequest.current) return;
-    setError('');
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { setError('当前浏览器无法录音。请使用支持录音的浏览器，或先输入回答。'); return; }
+    setError(''); setRecordingNotice('');
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { setError('当前浏览器无法录音，请使用支持录音的浏览器，或先输入回答。'); return; }
     activeRequest.current = true; setRecordingStarting(true);
+    const task = { id: crypto.randomUUID(), owner: sessionRef.current?.id, live: null, pcm: null };
     try {
+      analysisRequest.current?.controller.abort();
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const chunks = [];
-      const instance = new MediaRecorder(stream.current);
-      let failed = false;
+      if (asrApiKey.trim() || asrServerConfigured) {
+        try { task.live = await createLiveRecognition({ stream: stream.current, apiKey: asrApiKey, onPartial: (text) => setAnswer(text) }); }
+        catch { setRecordingNotice('实时转写暂不可用，本次录音结束后再转写。'); }
+      }
+      recordingTask.current = task; setLiveRecording(Boolean(task.live));
+      const chunks = []; const instance = new MediaRecorder(stream.current); let failed = false;
       recorder.current = instance;
       instance.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      instance.onerror = () => { failed = true; setError('录音中断，请重新录制。'); stream.current?.getTracks().forEach((track) => track.stop()); setRecording(false); };
-      instance.onstop = () => {
-        setRecording(false); stream.current?.getTracks().forEach((track) => track.stop());
-        if (failed) return;
-        if (!chunks.length) { setError('没有录到声音，请重试。'); return; }
-        const blob = new Blob(chunks, { type: instance.mimeType || 'audio/webm' });
-        audioBlob.current = blob;
-        const url = URL.createObjectURL(blob);
-        urls.current.push(url); setAudioUrl(url);
-        if (asrApiKey.trim() || asrServerConfigured) void transcribe(blob);
+      instance.onerror = () => { failed = true; task.live?.cancel(); setError('录音中断，请重新录制。'); stream.current?.getTracks().forEach((track) => track.stop()); setRecording(false); };
+      instance.onstop = async () => {
+        setRecording(false);
+        if (failed || !chunks.length) { task.live?.cancel(); stream.current?.getTracks().forEach((track) => track.stop()); if (!failed) setError('没有录到声音，请重试。'); return; }
+        const blob = new Blob(chunks, { type: instance.mimeType || 'audio/webm' }); audioBlob.current = blob;
+        const url = URL.createObjectURL(blob); urls.current.push(url); setAudioUrl(url);
+        if (!task.live) { stream.current?.getTracks().forEach((track) => track.stop()); if (asrApiKey.trim() || asrServerConfigured) void transcribe(blob, task); return; }
+        activeRequest.current = true; setTranscribing(true);
+        audioRequest.current = { abort: () => task.live.cancel() };
+        try {
+          const live = await task.live.finish(); task.pcm = live.pcm;
+          if (live.pcm) {
+            audioBlob.current = live.pcm.playbackBlob;
+            const wav = URL.createObjectURL(live.pcm.playbackBlob); urls.current.push(wav); setAudioUrl(wav);
+          }
+          if (live.error || !live.result || !live.pcm) throw new Error(live.error || '实时转写未返回完整录音，可以重试转写。');
+          acceptTranscript(live.result, live.pcm, task);
+        } catch (error) { setError(error.message); }
+        finally { stream.current?.getTracks().forEach((track) => track.stop()); audioRequest.current = null; activeRequest.current = false; setTranscribing(false); setLiveRecording(false); }
       };
-      secondsRef.current = 0; setSeconds(0); setAudioUrl(''); setSpeech(null); setAnswer(''); audioBlob.current = null; instance.start(250); setRecording(true);
-    } catch { stream.current?.getTracks().forEach((track) => track.stop()); setError('未能使用麦克风。请在浏览器中允许录音，或先输入回答。'); }
-    finally { activeRequest.current = false; setRecordingStarting(false); }
+      secondsRef.current = 0; setSeconds(0); setAudioUrl(''); setSpeech(null); setAnswer(''); audioBlob.current = null;
+      instance.start(250); task.live?.start(); setRecording(true);
+    } catch {
+      task.live?.cancel(); stream.current?.getTracks().forEach((track) => track.stop()); setError('未能使用麦克风，请允许录音或先输入回答。');
+    } finally { activeRequest.current = false; setRecordingStarting(false); }
   }
   const step = !session ? 0 : ['retry', 'transfer', 'complete'].includes(session.stage) ? 2 : 1;
   const actualMode = session?.mode || mode;
   const done = session?.stage === 'complete';
 
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <a className="brand" href="/" aria-label="开口首页"><span className="brand-icon"><AudioLines size={24} /></span><span>开口<small>表达陪练实验室</small></span></a>
-      <button className="new-practice" onClick={newSession} disabled={busy || recording}><Plus size={17} />开始新练习</button>
-      <nav aria-label="主导航">
-        <button className={page === 'practice' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('practice')}><MessageCircle size={18} />练习台{page === 'practice' && <span className="nav-dot" />}</button>
-        <button className={page === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('history')} disabled={recording}><History size={18} />训练记录<span className="count">{records.length}</span></button>
-      </nav>
-      <div className="sidebar-note"><span className="eyebrow">ONE STEP AT A TIME</span><p>一次，<br />把一个问题说清楚。</p><div className="mini-wave">{[9, 19, 13, 29, 21, 37, 24, 15, 25, 11, 18, 8].map((height, index) => <i key={index} style={{ height }} />)}</div></div>
-      <div className="sidebar-bottom"><button className="nav-item" onClick={() => setSettings(true)}><Settings2 size={18} />模型设置</button><div className="version"><span />早期版本 v0.1</div></div>
-    </aside>
-
-    <div className="main-shell">
-      <header className="topbar"><div className="breadcrumb">我的练习<ChevronRight size={14} /><strong>{page === 'history' ? '训练记录' : '面试表达'}</strong></div><button className={`mode-badge ${actualMode === 'api' ? 'live' : ''}`} onClick={() => setSettings(true)}><span />{actualMode === 'demo' ? '流程演示 · 模型待接入' : 'API 模式 · 按需调用'}<Settings2 size={13} /></button></header>
-      <main>
-        {page === 'history' ? <>
-          <div className="page-heading"><div><span className="eyebrow">YOUR PRACTICE JOURNAL</span><h1>每次开口，都有迹可循。</h1><p>回看具体回答和反馈，保留每一次练习。</p></div><button className="secondary" onClick={newSession}><Plus size={16} />新练习</button></div>
-          <p className="storage-note"><CircleHelp size={14} />记录保存在当前浏览器，最多保留最近 30 次；录音仅在当前页面内可回放，刷新后不保留。</p>
-          {records.length ? <div className="history-list">{records.map((record) => <article className="history-card" key={record.id}><div className="history-icon"><MessageCircle size={21} /></div><div className="history-info"><h2>{record.role || '面试表达练习'}</h2><p>{record.background}</p><small>{formatDate(record.createdAt)}<span>·</span>{record.mode === 'demo' ? '预设演示' : 'API 练习'}<span>·</span>{record.messages.filter((m) => m.role === 'user').length} 次回答</small></div><div className="history-actions"><button className="icon-button" title="导出记录" aria-label="导出记录" onClick={() => downloadRecord(record)}><ArrowDownToLine size={18} /></button><button className="secondary" disabled={busy} onClick={() => { setSession(record.id === session?.id ? session : record); setPage('practice'); setAnswer(''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setError(''); }}>继续查看<ArrowRight size={15} /></button></div></article>)}</div> : <div className="empty-state"><History size={32} /><h2>第一段练习，等你开始。</h2><p>完成一次回答后，这里就会出现记录。</p><button className="primary" onClick={newSession}>去练习<ArrowRight size={16} /></button></div>}
-        </> : <>
-          <div className="page-heading"><div><span className="eyebrow">SPEAK WITH CLARITY</span><h1>{session ? '把想法，说得更清楚。' : '从你的经历，开始练习。'}</h1><p>{session ? '围绕一个问题，回答、补充，再试一次。' : '从面试场景开始，一次只练一个表达问题。'}</p></div>{session && <button className="export-button" onClick={() => downloadRecord(session)}><ArrowDownToLine size={16} />导出本轮</button>}</div>
-          <div className="stepper" role="group" aria-label="练习进度">{steps.map((label, index) => <div key={label} className={`step ${step === index ? 'current' : ''} ${step > index ? 'passed' : ''}`}><span>{step > index ? <Check size={13} /> : `0${index + 1}`}</span>{label}{index < 2 && <i />}</div>)}</div>
-
-          {!session ? <div className="setup-grid"><section className="card setup-card"><div className="section-title"><span className="tile-icon"><FileText size={19} /></span><div><h2>先认识一下你</h2><p>告诉陪练你想讲什么，问题才有依据。</p></div></div>
-            <label className="field-label" htmlFor="role">这次练习的目标岗位<span>选填</span></label><input id="role" value={role} onChange={(event) => setRole(event.target.value)} maxLength={200} placeholder="例如：产品经理实习" />
-            <div className="label-row"><label className="field-label" htmlFor="background">你的经历或练习背景</label><button className="text-button" disabled={busy} onClick={() => { setBackground(DEMO_BACKGROUND); setMode('demo'); setError(''); }}>填入演示背景<ArrowRight size={13} /></button></div>
-            <textarea id="background" className="background-input" value={background} onChange={(event) => setBackground(event.target.value)} maxLength={20000} placeholder={'可以粘贴一段简历，或简单介绍：\n\n你参与过什么项目？\n你负责什么、做过哪些具体事情？\n你这次最想练习讲清楚什么？'} />
-            <div className="input-meta"><span>先提供一段经历即可</span><span>{background.length.toLocaleString()} / 20,000</span></div>
-            <div className="attachment-note"><FileText size={15} /><span>图片、PDF 和背景语音的解析稍后接入，当前先用文字背景。</span></div>
-            <div className="setup-footer"><span className="privacy-note"><Check size={14} />开始前可随时修改背景</span><button className="primary" onClick={start} disabled={!background.trim() || pending}>{pending ? <LoaderCircle className="spin" size={17} /> : null}{pending ? '正在出题' : '开始练习'}<ArrowRight size={17} /></button></div>
-          </section><aside className="setup-aside"><div className="goal-card"><div className="round-icon"><Target size={23} /></div><span className="eyebrow">TODAY’S FOCUS</span><h2>今天，<br />练清楚一个问题。</h2><p>不追求一次说得完整。先找到具体缺口，再练一次。</p><div className="goal-line" /><ol><li><span>1</span><div><strong>说一段真实经历</strong><small>让问题落到具体事情上</small></div></li><li><span>2</span><div><strong>找到一句具体原话</strong><small>知道哪里没让人听明白</small></div></li><li><span>3</span><div><strong>补充、重答、换题</strong><small>看看下一次能否独立说清</small></div></li></ol></div><div className="demo-note"><Lightbulb size={18} /><p>还没准备好材料？<br />点击「填入演示背景」，先体验一次流程。示例反馈不代表真实分析。</p></div></aside></div> : <div className="practice-grid">
-            <section className="conversation-column">
-              <div className="session-meta"><span className="session-dot" /><strong>{session.role || '面试表达练习'}</strong><span>{session.mode === 'demo' ? '预设流程演示' : 'API 陪练'}</span></div>
-              <div className="conversation" aria-live="polite">{session.messages.map((message, index) => <article className={`message ${message.role}`} key={`${session.id}-${index}`}><div className={`avatar ${message.role === 'user' ? 'user-avatar' : ''}`}>{message.role === 'user' ? '我' : <AudioLines size={17} />}</div><div className="message-content"><div className="message-label">{message.role === 'user' ? '你的回答' : '开口陪练'}<span>{message.stage === 'initial' ? '开始练习' : stages[message.stage]}</span></div><div className="message-text">{message.text}</div>{(message.audioUrl || message.speech) && <SpeechPlayback audioUrl={message.audioUrl} speech={message.speech} edited={message.speech?.textEdited} />}{message.feedback && <div className="feedback-card"><span className="feedback-label"><Target size={14} />{session.mode === 'demo' ? '示例反馈' : '本轮反馈'}</span><blockquote>“{message.feedback.quote}”</blockquote><p>{message.feedback.problem}</p><div className="feedback-action"><span>试着这样改</span><p>{message.feedback.action}</p></div><div className="check-line"><Check size={14} /><span>下轮检查：{message.feedback.check}</span></div></div>}</div></article>)}<div ref={bottom} /></div>
-              {!done && <div className="composer card"><div className="composer-heading"><span className="stage-pill">{stages[session.stage]}</span>{session.mode === 'demo' && <button className="text-button" disabled={busy || recording} onClick={() => { setAnswer(DEMO_ANSWERS[{ answer: 0, followup: 1, retry: 2, transfer: 3 }[session.stage]] || ''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setError(''); }}>填入示例<ArrowRight size={13} /></button>}</div><h2 className="current-question">{session.question}</h2><textarea aria-label="本轮回答" value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={busy || recording} maxLength={12000} placeholder="开口录一段，转写后先核对文字，再提交给陪练；也可以直接输入回答。" />
-                {audioUrl && <div className="recording-preview"><SpeechPlayback audioUrl={audioUrl} speech={speech} edited={Boolean(speech && answer !== speech.rawText)} label="待提交录音" />
-                  <div className="transcription-status"><small role="status">{transcribing ? '正在转写，处理时间可能接近录音时长，请稍候…' : speech ? '转写完成，请先核对文字，再提交回答。' : '录音已保留；配置语音识别后可转写，也可手动填入文字。'}</small>
-                  <button className="secondary" onClick={() => transcribe()} disabled={busy || recording}>{transcribing ? <LoaderCircle className="spin" size={14} /> : null}{transcribing ? '正在转写' : speech ? '重新转写' : '转写录音'}</button></div></div>}
-                <div className="composer-bottom"><button className={`record-button ${recording ? 'recording' : ''}`} onClick={toggleRecord} disabled={busy}>{recording ? <Square size={16} fill="currentColor" /> : <Mic size={17} />}{recording ? `结束录音 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : audioUrl ? '重新录音' : '开始录音'}</button><span className="record-limit">单次最多 3 分钟</span><button className="primary submit" onClick={submit} disabled={!answer.trim() || busy || recording}>{pending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}{pending ? '处理中' : '提交回答'}</button></div><p className="composer-note">{session.mode === 'demo' ? '演示模式只对预设示例展示固定反馈；你的真实回答会记录，不会自动评分。' : '提交前请核对转写。陪练分析你提交的文字；时间戳用于回听，尚不据此判断卡顿或情绪。'}</p></div>}
-              {done && <div className="completion-card"><div className="round-icon"><Check size={24} /></div><h2>一轮练习，完成了。</h2><p>{session.mode === 'demo' ? '你已体验完整流程。接入模型后，再用真实回答检查反馈质量。' : '本轮已记录。一次练习不代表能力提高，可以在新情境下继续检查。'}</p><div><button className="secondary" onClick={() => downloadRecord(session)}><ArrowDownToLine size={16} />导出记录</button><button className="primary" onClick={newSession}><RotateCcw size={16} />开始下一轮</button></div></div>}
-            </section><aside className="training-aside"><div className="card focus-panel"><span className="eyebrow">THIS SESSION</span><h2><Target size={18} />本轮训练目标</h2><p>{session.target || '从真实回答中找到一个具体问题。'}</p><div className="focus-divider" /><h3>你的练习背景</h3><p className="background-summary">{session.background}</p></div><div className="small-note"><CircleHelp size={17} /><p>文字记录保存在此浏览器。录音仅在当前页面保留，刷新后不可回放。</p></div></aside>
-          </div>}
-        </>}
-        {(error || storageError) && <div className="error-banner" role="alert"><CircleHelp size={17} /><span>{error || storageError}</span><button aria-label="关闭提示" onClick={() => { setError(''); setStorageError(''); }}><X size={16} /></button></div>}
-        <footer className="page-footer">开口 · 表达陪练<span>先说出来，再练清楚。</span></footer>
-      </main>
-    </div>
-
-    {settings && <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setSettings(false); }}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><button className="close-modal icon-button" aria-label="关闭模型设置" onClick={() => setSettings(false)}><X size={20} /></button><span className="tile-icon"><Settings2 size={21} /></span><h2 id="settings-title">模型设置</h2><p>{serverConfigured ? '本机服务已配置 DeepSeek，可直接开始文字陪练。' : '可以体验预设演示，或填写 API 配置分析真实回答。'}</p><div className="mode-tabs"><button className={mode === 'demo' ? 'selected' : ''} onClick={() => setMode('demo')}>流程演示</button><button className={mode === 'api' ? 'selected' : ''} onClick={() => setMode('api')}>API 模式</button></div>{mode === 'api' ? <><label className="field-label" htmlFor="base-url">API 基础地址</label><input id="base-url" type="url" placeholder="https://服务商地址/v1" value={provider.baseUrl} onChange={(e) => setProvider({ ...provider, baseUrl: e.target.value })} /><label className="field-label" htmlFor="model">模型名称</label><input id="model" placeholder="填写服务商的模型标识" value={provider.model} onChange={(e) => setProvider({ ...provider, model: e.target.value })} /><label className="field-label" htmlFor="api-key">API 密钥</label><input id="api-key" type="password" autoComplete="off" placeholder={serverConfigured ? '本机服务已配置，留空即可' : '仅本次页面内使用，不写入记录'} value={provider.apiKey} onChange={(e) => setProvider({ ...provider, apiKey: e.target.value })} /><p className="settings-hint">{serverConfigured ? '密钥由本机服务在内存中保管，页面无需填写；重启服务后需重新配置。切换其他 API 地址时请单独填写密钥。' : '基础地址后会添加 /chat/completions。页面填写的密钥不持久保存；刷新后需重新填写。'}</p></> : <div className="demo-settings-info"><Lightbulb size={21} /><p>不需要密钥。使用示例背景和回答，体验出题、反馈、追问、重答和换题；示例内容不代表模型能力。</p></div>}<div className="asr-settings"><h3>语音识别</h3><p className="settings-hint">阿里云百炼 · 北京地域。录音转写后先由你核对，再交给陪练分析。</p>
-      <label className="field-label" htmlFor="asr-key">百炼 API Key</label><input id="asr-key" type="password" autoComplete="off" value={asrApiKey} placeholder={asrServerConfigured ? '本机服务已配置，留空即可' : '仅当前页面使用，刷新后需重新填写'} onChange={(event) => setAsrApiKey(event.target.value)} />
-      <p className="settings-hint">{asrServerConfigured ? '服务端密钥不返回页面。' : '尚未创建密钥也能先体验演示或手动输入回答。'}页面填写的密钥不写入训练记录；转写时录音会发送到阿里云。使用前请在控制台核对可用额度。</p></div>
-      <div className="settings-status"><span />{asrServerConfigured || asrApiKey.trim() ? '语音识别已配置，实际识别效果待录音验证' : '语音识别代码已接入，等待 API Key'}；声音诊断和图片 / PDF 解析待接入</div>{session && <p className="settings-hint">当前练习保持原模式，模式切换从下一次新练习生效。</p>}<button className="primary full-width" onClick={() => setSettings(false)}>完成<Check size={16} /></button></section></div>}
-  </div>;
+  return <PracticeView app={{
+    page, setPage, background, setBackground, role, setRole, mode, setMode, provider, setProvider,
+    resumeReading, setResumeReading, resumeReviewPending, setResumeReviewPending,
+    applyResume: (text) => { setBackground(text); setMode('api'); setError(''); },
+    serverConfigured, asrServerConfigured, audioModelConfigured, asrApiKey, setAsrApiKey, transcribing, analyzing, liveRecording, recordingNotice, speech, settings, setSettings,
+    cancelAudio: () => audioRequest.current?.abort(), cancelAnalysis: () => analysisRequest.current?.controller.abort(),
+    session, setSession, records, answer, setAnswer, pending, error, storageError, setError, setStorageError,
+    audioUrl, setAudioUrl, recording, recordingStarting, seconds, audioBlob, stream, bottom, busy, step,
+    actualMode, done, newSession, useRealPractice, startFromReview, start, submit, transcribe, toggleRecord, setSpeech,
+    fillDemoBackground: () => { setBackground(DEMO_BACKGROUND); setMode('demo'); setError(''); },
+    fillDemoAnswer: () => { setAnswer(DEMO_ANSWERS[{ answer: 0, followup: 1, retry: 2, transfer: 3 }[session.stage]] || ''); setAudioUrl(''); setSpeech(null); audioBlob.current = null; setError(''); },
+    downloadRecord, formatDate, SpeechPlayback,
+  }} />;
 }
 
 createRoot(document.getElementById('root')).render(<App />);

@@ -6,6 +6,12 @@ import { ZodError } from 'zod';
 import { runTurn } from './agent.mjs';
 import { localProvider, publicProvider, resolveProvider } from './provider.mjs';
 import { ASR_MODEL, decodeAudioInput, localAsrKey, transcribePcm } from './asr.mjs';
+import { extractResume } from './resume.mjs';
+import { inspectAudio, combineSpeechAnalysis } from './speech-analysis.mjs';
+import { AUDIO_MODEL, audioModelEnabled } from './audio-model.mjs';
+import { attachLiveAsr, transcribeStream } from './asr-stream.mjs';
+import { z } from 'zod';
+import { runReview } from './review.mjs';
 
 const production = process.argv.includes('--production');
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
@@ -16,17 +22,98 @@ function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
 }
-export function createAppServer({ configuredProvider = localProvider(), asrKey = localAsrKey(), recognize = transcribePcm, isProduction = production, listenPort = port } = {}) {
+export function createAppServer({ configuredProvider = localProvider(), asrKey = localAsrKey(), recognize = transcribePcm, recognizeStream = transcribeStream, inspect = inspectAudio, readResume = extractResume, review = runReview, isProduction = production, listenPort = port } = {}) {
   let recognizing = false;
-  return createServer(async (req, res) => {
+  let readingResume = false;
+  let analyzing = 0;
+  let reviewing = false;
+  const allowedOrigin = (origin) => !origin || [`http://127.0.0.1:${server.address()?.port || listenPort}`, 'http://127.0.0.1:4317', `http://localhost:${server.address()?.port || listenPort}`, 'http://localhost:4317'].includes(origin);
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true, modelConfigured: Boolean(configuredProvider), provider: publicProvider(configuredProvider), asrConfigured: Boolean(asrKey), asrModel: ASR_MODEL });
-    if (req.method === 'POST' && ['/api/turn', '/api/asr'].includes(url.pathname)) {
+    if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true, modelConfigured: Boolean(configuredProvider), provider: publicProvider(configuredProvider), asrConfigured: Boolean(asrKey), asrModel: ASR_MODEL, audioModel: AUDIO_MODEL, audioModelConfigured: Boolean(asrKey) && audioModelEnabled() });
+    if (req.method === 'POST' && ['/api/turn', '/api/asr', '/api/resume', '/api/speech-analysis', '/api/review'].includes(url.pathname)) {
       const origin = req.headers.origin;
-      if (origin && ![`http://127.0.0.1:${listenPort}`, 'http://127.0.0.1:4317', `http://localhost:${listenPort}`, 'http://localhost:4317'].includes(origin)) {
+      if (!allowedOrigin(origin)) {
         return json(res, 403, { error: '来源不受支持。' });
       }
       if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, { error: '请使用 JSON 请求。' });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/review') {
+      if (reviewing) return json(res, 429, { error: '正在复盘上一题，请完成后再试。' });
+      reviewing = true;
+      const cancellation = new AbortController();
+      const cancel = () => { if (!res.writableEnded) cancellation.abort(); };
+      res.on('close', cancel);
+      try {
+        const chunks = []; let size = 0;
+        for await (const chunk of req) { size += chunk.length; if (size > 1024 * 1024) return json(res, 413, { error: '复盘文字过长，请缩小范围。' }); chunks.push(chunk); }
+        let body;
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return json(res, 400, { error: '请求不是有效JSON。' }); }
+        const provider = resolveProvider(body.provider, configuredProvider);
+        const report = await review(body.input, provider, { signal: cancellation.signal });
+        if (!res.destroyed) return json(res, 200, report);
+      } catch (error) {
+        if (!res.destroyed) return json(res, 400, { error: error instanceof ZodError ? '请核对本人片段、文字和时间范围后重试。' : error.message || '复盘失败，转写仍保留。' });
+      } finally { reviewing = false; res.off('close', cancel); }
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/speech-analysis') {
+      if (analyzing >= 2) return json(res, 429, { error: '正在分析其他录音，本轮可先提交文字。' });
+      analyzing++;
+      const cancellation = new AbortController();
+      const cancel = () => { if (!res.writableEnded) cancellation.abort(); };
+      res.on('close', cancel);
+      const emit = (event) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(event) + '\n'); };
+      try {
+        const chunks = []; let size = 0;
+        for await (const chunk of req) { size += chunk.length; if (size > 9 * 1024 * 1024) return json(res, 413, { error: '录音或转写过大。' }); chunks.push(chunk); }
+        let body;
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return json(res, 400, { error: '请求不是有效JSON。' }); }
+        const input = decodeAudioInput(body);
+        const transcript = z.object({ rawText: z.string().max(12000), words: z.array(z.object({
+          text: z.string().max(200), punctuation: z.string().max(20), beginMs: z.number().min(0).nullable(), endMs: z.number().min(0).nullable(),
+        })).max(6000) }).parse(body.transcript);
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        res.flushHeaders();
+        const sound = await inspect({ audio: input.audio, apiKey: input.apiKey || asrKey, signal: cancellation.signal }, {
+          onLocal: (local) => emit({ type: 'local', analysis: combineSpeechAnalysis(input.audio, transcript, local) }),
+        });
+        if (!cancellation.signal.aborted) emit({ type: 'complete', analysis: combineSpeechAnalysis(input.audio, transcript, sound) });
+        if (!res.destroyed) res.end();
+      } catch (error) {
+        if (!res.destroyed) {
+          const message = error instanceof ZodError ? '声音分析输入格式无效，转写仍可使用。' : '声音分析失败，转写和已完成的局部统计仍可使用。';
+          if (res.headersSent) { emit({ type: 'error', error: message }); res.end(); } else json(res, 400, { error: message });
+        }
+      } finally { analyzing--; res.off('close', cancel); }
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/resume') {
+      if (readingResume) return json(res, 429, { error: '正在读取另一份简历，请稍后重试。' });
+      readingResume = true;
+      const cancellation = new AbortController();
+      const cancel = () => { if (!res.writableEnded) cancellation.abort(); };
+      res.on('close', cancel);
+      try {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 14 * 1024 * 1024) return json(res, 413, { error: '简历超过 10 MB，请压缩后重新上传。' });
+          chunks.push(chunk);
+        }
+        let body;
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+        catch { return json(res, 400, { error: '请求不是有效 JSON，请重新上传简历。' }); }
+        const result = await readResume(body, { signal: cancellation.signal });
+        return json(res, 200, result);
+      } catch (error) {
+        if (!res.destroyed) return json(res, 400, { error: error.message || '简历读取失败，原背景仍保留。' });
+      } finally {
+        readingResume = false;
+        res.off('close', cancel);
+      }
+      return;
     }
     if (req.method === 'POST' && url.pathname === '/api/asr') {
       if (recognizing) return json(res, 429, { error: '上一段录音仍在识别，请完成后再试。' });
@@ -48,8 +135,21 @@ export function createAppServer({ configuredProvider = localProvider(), asrKey =
         const input = decodeAudioInput(body);
         const apiKey = input.apiKey || asrKey;
         if (!apiKey) return json(res, 503, { error: '尚未配置语音识别。请在模型设置中填写北京地域的百炼 API Key。' });
-        const result = await recognize({ audio: input.audio, apiKey, signal: cancellation.signal });
-        return json(res, 200, result);
+        const processing = new AbortController();
+        const signal = AbortSignal.any([cancellation.signal, processing.signal]);
+        const inspection = body.transcriptOnly === true ? Promise.resolve(null) : inspect({ audio: input.audio, apiKey, signal });
+        // Attach a handler immediately even when an injected adapter rejects.
+        const settled = Promise.resolve(inspection).then((value) => ({ value }), () => ({ failed: true }));
+        try {
+          const result = await recognize({ audio: input.audio, apiKey, signal, allowEmpty: body.allowEmpty === true });
+          const sound = await settled;
+          let analysis;
+          if (sound.value) {
+            try { analysis = combineSpeechAnalysis(input.audio, result, sound.value); } catch { /* Report a failed optional pipeline below. */ }
+          }
+          return json(res, 200, { ...result, durationMs: input.durationMs,
+            ...(body.transcriptOnly === true ? {} : analysis ? { analysis } : { analysisError: '声音分析未完成，本轮保留转写，不生成声音结论。' }) });
+        } finally { processing.abort(); }
       } catch (error) {
         if (!res.destroyed) return json(res, 400, { error: error.message || '语音识别失败，录音仍保留。' });
       } finally {
@@ -90,6 +190,8 @@ export function createAppServer({ configuredProvider = localProvider(), asrKey =
     }
     return json(res, 404, { error: '开发页面请打开 http://127.0.0.1:4317' });
   });
+  attachLiveAsr(server, { asrKey, recognizeStream, allowedOrigin });
+  return server;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const server = createAppServer();

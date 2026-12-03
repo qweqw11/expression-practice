@@ -58,7 +58,7 @@ export function normalizeSentence(sentence) {
 
 // Only this server-owned endpoint receives credentials. A local URL is injectable
 // by contract tests, never through an HTTP request or the browser settings.
-export async function transcribePcm({ audio, apiKey, signal }, {
+export async function transcribePcm({ audio, apiKey, signal, allowEmpty = false }, {
   url = localAsrUrl(), frameIntervalMs = 100, timeoutMs = audio.length / 32 + 45000,
 } = {}) {
   if (!apiKey) throw new Error('尚未配置语音识别。请在模型设置中填写北京地域的百炼 API Key。');
@@ -85,7 +85,7 @@ export async function transcribePcm({ audio, apiKey, signal }, {
       if (error) { reject(error); return; }
       const segments = [...sentences.values()].sort((a, b) => (a.beginMs ?? Infinity) - (b.beginMs ?? Infinity));
       const rawText = segments.map((segment) => segment.text).join('');
-      if (!rawText.trim()) { reject(new Error('没有识别到文字。请回听录音，确认有声音后重试。')); return; }
+      if (!rawText.trim() && !allowEmpty) { reject(new Error('没有识别到文字。请回听录音，确认有声音后重试。')); return; }
       resolve({ model: ASR_MODEL, rawText, durationMs: audio.length / 32,
         segments, words: segments.flatMap((segment) => segment.words), confidence: null });
     };

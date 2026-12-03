@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/morungos/node-word-extractor",
+  "commit": "d971d9f69056245ae129bd2ce31436d518293854",
+  "purpose": "Upstream example Word documents; independent compatibility fixtures, not user resumes",
+  "files": [
+    {
+      "name": "test01.doc",
+      "url": "https://raw.githubusercontent.com/morungos/node-word-extractor/d971d9f69056245ae129bd2ce31436d518293854/__tests__/data/test01.doc",
+      "sha256": "3aefb1a8370ede7cc3aef1280fe216e9597e2a458a3125bd55dd735109407f33",
+      "bytes": 22528
+    },
+    {
+      "name": "test16.doc",
+      "url": "https://raw.githubusercontent.com/morungos/node-word-extractor/d971d9f69056245ae129bd2ce31436d518293854/__tests__/data/test16.doc",
+      "sha256": "42af9e9be929e942c05ba3426a058962f3cf9fbff1214763a5ff44a9d5914d4e",
+      "bytes": 37888
+    }
+  ]
+}

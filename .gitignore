@@ -1,7 +1,10 @@
 # 本机求职口述材料，不作为应用源码上传。
+/AI面试表达陪练项目介绍.md
 /自我介绍.md
 /淘宝项目介绍.md
 /抖音项目介绍.md
+/本机项目记录.md
+/app/LOCAL_DEVELOPMENT_HISTORY.md
 
 # 依赖、构建产物和缓存可通过 package-lock.json 重建。
 **/node_modules/

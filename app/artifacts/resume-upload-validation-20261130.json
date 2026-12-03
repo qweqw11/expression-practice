@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-30",
+  "materials": "Generated fictional Chinese resumes only; no user resumes",
+  "unitAndContractTests": { "passed": 20, "failed": 0, "productionBuild": "passed" },
+  "parsingVerified": ["UTF-8 text", "English text PDF", "Chinese text PDF including last line", "DOCX", "Chinese and English image OCR", "Scanned image PDF", "Invalid format and encoding", "File, page and text limits", "Cancellation and timeout", "HTTP origin and single-parser concurrency"],
+  "browserVerified": {
+    "pdfChineseTextExtracted": true,
+    "pdfStartAndEndPresent": true,
+    "modelNotCalledDuringPreview": true,
+    "confirmationRequired": true,
+    "editingClearsConfirmation": true,
+    "startBlockedBeforeApply": true,
+    "confirmedTextSentToRealDeepSeek": true,
+    "generatedQuestionRelatesToResumeProject": true,
+    "imageChineseOcrPreview": true,
+    "ocrWarningVisible": true,
+    "appendRetainsBothTexts": true,
+    "replaceUsesConfirmedText": true,
+    "failedUploadPreservesBackground": true,
+    "applyingResumeSelectsRealPractice": true,
+    "mobileHorizontalOverflow": false
+  },
+  "mobileViewport": { "width": 390, "height": 844 },
+  "previewAccessibility": { "violations": 0, "incomplete": 1 },
+  "limits": ["No real user resume processed", "No general accuracy claim for arbitrary layouts or OCR", "No interview audio upload or post-interview review added", "No repeat of microphone and ASR tests in this change"],
+  "externalChanges": "Existing authorized DeepSeek endpoint called for initial questions; no new paid model, Git commit, push or public deployment"
+}

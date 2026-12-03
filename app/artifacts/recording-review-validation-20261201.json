@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-01",
+  "scope": "Existing resume practice frozen; standalone interview-recording review added. No personal resume or internship text changed.",
+  "material": {
+    "type": "synthetic Chinese speech / fictional project only",
+    "voices": [
+      "Microsoft Huihui Desktop",
+      "Microsoft Kangkang"
+    ],
+    "durationMs": 27696,
+    "notUserOrResearchEvidence": true
+  },
+  "checks": {
+    "nodeTestCount": 56,
+    "nodeTestPassed": 56,
+    "productionBuild": "passed",
+    "gitDiffWhitespace": "passed"
+  },
+  "actualCloudBrowserFlow": {
+    "provenance": "Browser file input, actual Paraformer, actual VAD/audio statistics/Qwen audio model, actual DeepSeek, UI selection and explicit confirmation on synthetic material",
+    "transcriptRows": 6,
+    "interviewerRows": 1,
+    "candidateRows": 5,
+    "candidateBeginMs": 4320,
+    "candidateEndMs": 27280,
+    "candidateAudioMs": 22960,
+    "calls": [
+      {
+        "url": "/api/speech-analysis",
+        "status": 200,
+        "audioDurationMs": 22960,
+        "headersElapsedMs": 67
+      },
+      {
+        "url": "/api/review",
+        "status": 200,
+        "audioDurationMs": null,
+        "selectedRoles": [
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate"
+        ],
+        "rowCount": 5,
+        "question": "你在这个项目中具体负责什么？",
+        "headersElapsedMs": 3666.9000000953674
+      },
+      {
+        "url": "/api/speech-analysis",
+        "status": 200,
+        "audioDurationMs": 22960,
+        "headersElapsedMs": 1110.4000000953674
+      },
+      {
+        "url": "/api/review",
+        "status": 200,
+        "audioDurationMs": null,
+        "selectedRoles": [
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate"
+        ],
+        "rowCount": 5,
+        "question": "你在这个项目中具体负责什么？",
+        "headersElapsedMs": 3676.2999999523163
+      }
+    ],
+    "latencyNote": "speech-analysis headersElapsedMs measures streaming headers only, not completion latency.",
+    "initialFinding": "First model report said clear while giving content defect; consistency guard and prompt added. Later report clear with contentFeedback=null.",
+    "savedRecords": [
+      {
+        "id": "70c96fe7-a778-45ee-954d-2f43fdeddd50",
+        "assessment": "clear",
+        "contentFeedback": null,
+        "speechEvidenceCount": 37,
+        "beginMs": 4320,
+        "endMs": 27280,
+        "selectedRoles": [
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate"
+        ],
+        "hasAudio": false
+      },
+      {
+        "id": "c1ddd214-c004-410d-bb93-045901dcfdfb",
+        "assessment": "clear",
+        "contentFeedback": {
+          "rowId": "0-4",
+          "quote": "其中五个人独立找到了按钮。",
+          "problem": "“独立找到了按钮”这一结果缺少判断依据，听众不清楚是观察操作过程还是仅听同学口头反馈，影响对验证方式的可信度理解。",
+          "suggestion": "在讲完五个人找到按钮后，补一句判断依据，例如“我观察他们从借阅记录页自己点到了续借按钮”或“我记录了他们是否在无提示下完成操作”，让验证方式具体可查。"
+        },
+        "speechEvidenceCount": 37,
+        "beginMs": 4320,
+        "endMs": 27280,
+        "selectedRoles": [
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate",
+          "candidate"
+        ],
+        "hasAudio": false
+      }
+    ]
+  },
+  "finalPromptReplay": {
+    "provenance": "Actual /api/review on updated primary service, reusing the same earlier synthetic transcript and measured evidence; no new ASR or audio-model request",
+    "synthetic": true,
+    "reusedEvidence": true,
+    "report": {
+      "assessment": "clear",
+      "summary": "本题问“你在这个项目中具体负责什么”，候选人第一句即明确个人职责为用户访谈，并补充了访谈人数、主要发现、具体调整及复测结果，内容上能直接听懂并回答了职责问题。最后一句“虚构案例，用来验证程序”像是对录音用途的说明，不是答题内容缺陷。声音方面，证据显示语速平稳、句间停顿规律，未发现需要优先处理的表达问题；语速数值和停顿时长仅作参考，不作流利度结论。",
+      "contentFeedback": null,
+      "speechFeedback": null,
+      "referenceAnswer": "我负责校园图书借阅项目的用户访谈。我访谈了六名同学，发现他们找不到续借入口。于是我把续借按钮放到借阅记录旁边，随后请这六名同学重新操作，其中五个人独立找到了按钮。",
+      "practice": {
+        "action": "保持这次先直接说明个人职责、再补人数和结果的表达方式，用同样的已知事实再说一次。",
+        "check": "重说后确认第一句是否仍直接落在“负责用户访谈”，后续是否仍能听清访谈人数、发现和复测结果。"
+      }
+    }
+  },
+  "browserDecode": {
+    "provenance": "Real browser decode of locally synthesized files, not cloud recognition accuracy",
+    "results": [
+      {
+        "format": "mp3",
+        "decoded": true,
+        "status": "录音已读取。可转写整段，也可先填写一题的起止秒数。"
+      },
+      {
+        "format": "m4a",
+        "decoded": true,
+        "status": "录音已读取。可转写整段，也可先填写一题的起止秒数。"
+      },
+      {
+        "format": "flac",
+        "decoded": true,
+        "status": "录音已读取。可转写整段，也可先填写一题的起止秒数。"
+      }
+    ]
+  },
+  "cancelResumeContract": {
+    "provenance": "127s synthetic WAV decoded by browser; /api/asr explicitly stubbed with contract-test-only text. Does not prove long-recording cloud accuracy.",
+    "stopped": {
+      "rows": 1,
+      "progress": 1,
+      "error": "转写已取消；已完成片段保留，点击继续可从未完成段重试。",
+      "disabled": true
+    },
+    "resumed": {
+      "rows": 2,
+      "progress": 2,
+      "calls": [
+        {
+          "ms": 120000,
+          "allowEmpty": true,
+          "transcriptOnly": true
+        },
+        {
+          "ms": 7000,
+          "allowEmpty": true,
+          "transcriptOnly": true
+        },
+        {
+          "ms": 7000,
+          "allowEmpty": true,
+          "transcriptOnly": true
+        }
+      ],
+      "times": [
+        "1:50.0—1:59.0 · 回听",
+        "2:00.0—2:06.0 · 回听"
+      ]
+    },
+    "selected": {
+      "selection": "已选 1:50.0—2:06.0\n选择全部本人片段",
+      "disabled": true
+    }
+  },
+  "persistenceExportAndLayout": {
+    "export": {
+      "keys": [
+        "id",
+        "createdAt",
+        "fileName",
+        "durationMs",
+        "question",
+        "role",
+        "selection",
+        "report",
+        "analysis"
+      ],
+      "hasAudio": false,
+      "roles": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "candidate",
+        "candidate"
+      ],
+      "question": "你在这个项目中具体负责什么？",
+      "hasReport": true,
+      "hasRaw": true
+    },
+    "layout": {
+      "width": 390,
+      "scroll": 390,
+      "restoredNoAudio": true,
+      "draftRows": 0
+    }
+  },
+  "accessibility": {
+    "inapplicable": 36,
+    "incomplete": 0,
+    "passes": 24,
+    "violations": 0
+  },
+  "limits": {
+    "fileBytes": 104857600,
+    "fileMinutes": 30,
+    "chunkSeconds": 120,
+    "reviewAnswerSeconds": 180,
+    "speakerAssignment": "manual, default unknown",
+    "recordPersistence": "20 text reports, no audio; draft transcript lost on reload"
+  },
+  "knownLimits": [
+    "No real interview-recording accuracy or improvement validation.",
+    "A sentence may contain multiple voices; user must select/retranscribe only their own audio.",
+    "120s ASR boundaries may split sentences.",
+    "Audio model may misread 15s chunk boundaries as delivery issues; explicit prompt exclusion added, not claimed fully solved.",
+    "Normal breath, dialect, volume dBFS and pauses do not alone establish a defect.",
+    "No cloud deployment, new model permission, Git commit or GitHub push."
+  ],
+  "screenshot": "recording-review-mobile-20261201.png (synthetic earlier report restored, not a claim of audio diagnostic accuracy)"
+}
